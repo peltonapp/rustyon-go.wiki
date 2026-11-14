@@ -1,0 +1,1 @@
+rustyon is licensed under the [BSD-3-Clause license](https://github.com/peltonapp/rustyon-go/blob/main/LICENSE). It is an independent implementation of RON and is not affiliated with the [ron-rs](https://github.com/ron-rs/ron) project.
