@@ -23,6 +23,11 @@ Every before and after pair on this page is the real output of `Format`, and for
 8. **Extension attributes** are normalized to `#![enable(a, b)]` on their own line.
 9. **Idempotence.** `Format(Format(x))` equals `Format(x)`, and the formatted document parses to an equal [value](Value-Tree#equal).
 
+Two details of the ron-rs grammar that the formatter keeps apart:
+
+- **Unit and the empty tuple.** `()` is unit and stays `()`. An empty tuple, written with anything between the parentheses, is printed as `( )` (`(` newline `)` becomes `( )`), so the two keep their different meaning. A named empty tuple is written `Foo()`: `Foo( )` becomes `Foo()`.
+- **`type` and `schema` attributes.** `Parse` and `ParseDocument` accept `#![type = "..."]` and `#![schema = "..."]`, but `Format` currently rejects them with a syntax error (`unexpected character '='`), because the formatter only knows `#![enable(...)]`. Documents with those attributes can be validated but not formatted yet.
+
 ## Spacing and one line collections
 
 Before:

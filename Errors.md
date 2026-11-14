@@ -43,6 +43,10 @@ if errors.As(err, &se) {
 }
 ```
 
+The message text matches the wording of the ron-rs errors where possible, for example `unexpected trailing characters`, `integer out of bounds` or `unknown escape character`. Positions are those of the character where the parser gave up, which is often just after the offending token.
+
+The [`rustyon` CLI](CLI#error-output) prints these errors as `file:line:col: message` followed by the source line and a caret under the column. You can build the same output from `Pos`.
+
 More examples are listed on [RON Syntax](RON-Syntax#common-syntax-errors).
 
 ## UnmarshalTypeError

@@ -22,8 +22,8 @@ GameConfig(
 - **Rust enums on Go interfaces.** Register variants once and `Circle(radius: 1.0)` decodes into your `Circle` type. Unit, tuple, struct and newtype variants are supported, and data-less enums can map onto Go constants.
 - **Dynamic `Value` tree** for documents of unknown shape, including 128-bit integers, ordered maps and struct names.
 - **Formatter that keeps comments**, like `gofmt` for `.ron` files. It keeps number spellings, raw strings and your choice between one-line and multi-line collections.
-- **Full ron-rs grammar**: raw strings, byte strings, byte literals, nested block comments, number suffixes, raw identifiers and `#![enable(...)]` attributes.
-- **JSON conversion** in the `ronjson` package, and a `rustyon` CLI to format, validate and convert files.
+- **Full ron-rs grammar**: raw strings, byte strings, byte literals, nested block comments, number suffixes, raw identifiers, ranges and `#![enable(...)]` attributes. The parser matches ron-rs 0.12.3 exactly, checked by a [differential test suite](RON-Syntax#compatibility-with-ron-rs) against a Rust oracle.
+- **JSON conversion** in the `ronjson` package, and a `rustyon` CLI to format, validate, query (`get`) and convert files to and from JSON, YAML and TOML, with `file:line:col` errors that show the source line and a caret.
 - **Zero dependencies**, Go 1.24 or newer.
 
 ## Install
@@ -51,6 +51,8 @@ The command line tool installs with:
 ```sh
 go install github.com/peltonapp/rustyon-go/cmd/rustyon@latest
 ```
+
+The CLI is a separate Go module, so its YAML and TOML dependencies never reach your build. See [CLI](CLI#install) for install details.
 
 ## A first taste
 
@@ -80,7 +82,7 @@ out, err := rustyon.MarshalIndent(c, "", "    ")
 | [Enums](Enums) | Rust enums as Go interfaces, `RegisterEnum`, `RegisterUnitEnum`, registries |
 | [Value Tree](Value-Tree) | `Parse`, `ParseDocument` and the dynamic `Value` types |
 | [Formatter](Formatter) | `Format` and `FormatIndent` layout rules with before and after examples |
-| [CLI](CLI) | The `rustyon` command: `fmt`, `validate`, `to-json`, `from-json` |
+| [CLI](CLI) | The `rustyon` command: `fmt`, `validate`, `get`, and conversion to and from JSON, YAML and TOML |
 | [JSON Conversion](JSON-Conversion) | The `ronjson` package and what is lost on the way to JSON |
 | [RON Syntax](RON-Syntax) | Reference of the RON grammar this library accepts |
 | [Errors](Errors) | Every error type and how to inspect it with `errors.As` |

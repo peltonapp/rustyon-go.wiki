@@ -85,7 +85,9 @@ The parser records the extensions but does not change how it parses: the value t
 Notes on what the parser produces:
 
 - Byte literals such as `b'a'` become `Int`.
-- `Name()` is a `Tuple` with a name and no values; `()` is `Unit`.
+- `Name()` and `Name( )` are a `Tuple` with a name and no values; `()` is `Unit`, while `( )` (whitespace or a comment between the parentheses) is a `Tuple` with no name and no values.
+- Ranges become maps with `start` and `end` string keys (`1..2`), or `Unit` for `..`.
+- Unsuffixed integers beyond the 128-bit range become `Float`.
 - A parenthesized group is a `Struct` when its first token is an identifier followed by `:`, otherwise a `Tuple`.
 - `Map` entries keep the document order and keys can be any value.
 
@@ -209,7 +211,7 @@ Config(
 Down true
 ```
 
-A `Value` passed to `Marshal` is written as it is. A `Map` keeps its order; only Go maps are sorted. A named `Struct` with no fields prints as a bare name, an anonymous one as `()`.
+A `Value` passed to `Marshal` is written as it is. A `Map` keeps its order; only Go maps are sorted. A named `Struct` with no fields prints as a bare name, an anonymous one as `()`. A `Tuple` with no values prints as `( )`, or `Name()` when it has a name, so the empty tuple stays distinct from `Unit`.
 
 ## Equal
 
