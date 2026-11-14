@@ -203,7 +203,7 @@ Window(
 
 In compact mode the extension header is written directly in front of the value, for example `#![enable(implicit_some)]Window(title:"main",width:640)`.
 
-Note that `SetImplicitSome` cannot express a pointer to a nil pointer: `Some(None)` is written as `None` and decodes back as `nil`.
+Nested options keep their inner `Some` under `SetImplicitSome`, so a pointer to a nil pointer is written as `Some(None)` and round trips correctly.
 
 ## Custom registries
 

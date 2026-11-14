@@ -210,8 +210,9 @@ NaN and infinities are not errors: RON can represent them as `NaN`, `inf` and `-
 
 ```go
 type MarshalerError struct {
-    Type reflect.Type
-    Err  error
+    Type   reflect.Type
+    Err    error
+    Method string // "MarshalRON" or "MarshalText"
 }
 ```
 
@@ -230,7 +231,7 @@ var me *rustyon.MarshalerError
 fmt.Println(errors.As(err, &me), errors.Unwrap(me)) // true boom
 ```
 
-The message says `MarshalRON` for `MarshalText` failures too.
+For a failing `MarshalText` method the message names `MarshalText` instead.
 
 ## Panics
 

@@ -36,7 +36,7 @@ RON is richer than JSON, so the conversion loses information:
 | `None` | `null` |
 | `Some(v)` | `v` |
 | `true`, `false` | `true`, `false` |
-| integer (any size, up to 128 bits and beyond) | number with all digits |
+| integer (up to 128 bits) | number with all digits |
 | float | number |
 | `NaN`, `inf`, `-inf` | error |
 | string | string |

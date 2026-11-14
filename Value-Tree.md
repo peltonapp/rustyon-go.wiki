@@ -58,7 +58,7 @@ fmt.Println(doc.Extensions&rustyon.ImplicitSome != 0,
 fmt.Println(doc.Value.Kind())                      // struct
 ```
 
-The parser records the extensions but does not change how it parses: the value tree always reflects the text as written. Decoding into Go types accepts the implicit and unwrapped forms whether or not they are enabled, and `explicit_struct_names` is not enforced.
+The parser records the extensions but does not change how it parses: the value tree always reflects the text as written. Decoding into Go types accepts the implicit and unwrapped forms whether or not they are enabled. `Unmarshal` and `Decoder` enforce `explicit_struct_names`: a Go struct target then needs a named struct, tuple or unit in the input.
 
 ## Value types
 

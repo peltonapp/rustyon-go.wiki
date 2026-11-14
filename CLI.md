@@ -96,7 +96,7 @@ Parses each input and prints `name: ok` on standard output for valid ones. Error
 ```sh
 $ rustyon validate config.ron broken.ron
 config.ron: ok
-broken.ron: rustyon: syntax error at 2:1: expected ')', found end of input
+broken.ron: rustyon: syntax error at 2:1: expected ',' or ')', found end of input
 $ echo $?
 1
 

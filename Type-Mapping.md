@@ -96,7 +96,7 @@ Details:
 - **Floats.** A `float32` is printed with its shortest `float32` representation, so `float32(0.1)` prints as `0.1`. Floats with an integral value get `.0` appended (`2.0`), so they read back as floats.
 - **Strings.** `"`, `\`, newline, carriage return, tab and NUL are escaped as `\"`, `\\`, `\n`, `\r`, `\t`, `\0`. Other non-printable characters become `\u{...}`. Printable Unicode is written as is.
 - **Byte strings.** Printable ASCII is written as is; `"`, `\`, `\n`, `\r`, `\t` are escaped and all other bytes become `\xNN`. A nil `[]byte` encodes as `b""`. If the element type is a registered unit enum or has its own marshaler, the slice is a list instead.
-- **Maps** are sorted so the output is deterministic: integer keys numerically, everything else by its RON text. Map keys can be any encodable type.
+- **Maps** are sorted so the output is deterministic: strings by value, integers numerically, everything else by its RON text. When keys of different kinds are mixed (for example in a `map[any]V`), they are grouped by kind first. Map keys can be any encodable type.
 - **Identifiers** (field names, struct names, variant names) that are reserved words (`true`, `false`, `inf`, `NaN`, `None`, `Some`) or contain characters like `-`, `.` or `+` are written as raw identifiers, for example `r#true` or `r#key-name`. A name that cannot be written even as a raw identifier (for example one containing a space) is an [`*UnsupportedValueError`](Errors#unsupportedvalueerror).
 - **Cycles.** Nesting deeper than 1000 levels returns an `*UnsupportedValueError`, which catches pointer cycles.
 
@@ -106,7 +106,7 @@ Details:
 | --- | --- |
 | `bool` | `true`, `false` |
 | signed integers | integers in range; also chars (`'a'` is 97) |
-| unsigned integers | integers in range (byte literals like `b'a'` are integers) |
+| unsigned integers | integers in range; also chars (byte literals like `b'a'` are integers) |
 | `big.Int`, `*big.Int` | integers of any size |
 | `float32`, `float64` | floats and integers; `inf`, `-inf`, `NaN`. Finite values too large for `float32` are an error. |
 | `string` | strings, chars, identifiers |

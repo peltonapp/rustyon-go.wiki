@@ -52,7 +52,7 @@ A [Decoder](Getting-Started#decoder) also reads streams of several values one af
 - Underscores may appear between digits, including right after a base prefix (`0x_1`).
 - Leading zeros are allowed in decimal: `007` is 7.
 - Suffixes: `i8`, `i16`, `i32`, `i64`, `i128`, `isize`, `u8`, `u16`, `u32`, `u64`, `u128`, `usize`. A suffixed literal must fit its type (`isize` and `usize` are 64 bits), so `256u8` and `-1u32` are errors.
-- Unsuffixed integers are not range checked by the parser. They are stored as [`rustyon.Int`](Value-Tree#int); the Go target type decides whether they fit.
+- Unsuffixed integers must fit into `i128` or `u128`, so the valid range is -2^127 to 2^128-1. They are stored as [`rustyon.Int`](Value-Tree#int); the Go target type decides whether they fit when decoding.
 
 ## Floats
 
@@ -66,14 +66,14 @@ A [Decoder](Getting-Started#decoder) also reads streams of several values one af
 | `1_000.000_1` | float | `1000.0001` |
 | `3f32` | float | `3.0` |
 | `1.5f64` | float | `1.5` |
-| `inf`, `+inf` | float | `inf` |
+| `inf`, `+inf`, `inff32` | float | `inf` |
 | `-inf` | float | `-inf` |
-| `NaN`, `-NaN` | float | `NaN` |
+| `NaN`, `-NaN`, `NaNf64` | float | `NaN` |
 
 - A literal is a float if it has a `.`, an exponent (`e` / `E`, optional sign) or an `f32` / `f64` suffix.
 - An integer suffix on a float is an error: `1.5u8`.
 - Values out of range become infinities. With the `f32` suffix, the value is parsed at `float32` precision.
-- Signed forms `+inf`, `-inf`, `+NaN`, `-NaN` also accept an `f32` / `f64` suffix (`-inff32`).
+- `inf` and `NaN`, with or without a sign, accept an `f32` / `f64` suffix (`inff32`, `-inff32`). To use one of these words as an identifier, write it as a raw identifier: `r#inff32`.
 
 ## Strings
 
@@ -193,7 +193,7 @@ Attributes at the start of a document enable extensions:
 | `unwrap_variant_newtypes` | `Shape(x: 1)` instead of `Shape((x: 1))` |
 | `explicit_struct_names` | requires struct names to be written |
 
-Unknown extension names are a syntax error. rustyon records the extensions in [`Document.Extensions`](Value-Tree#document-and-extensions); its decoder always accepts the implicit and unwrapped forms, and does not enforce `explicit_struct_names`.
+Unknown extension names are a syntax error. rustyon records the extensions in [`Document.Extensions`](Value-Tree#document-and-extensions); its decoder always accepts the implicit and unwrapped forms. When `explicit_struct_names` is enabled, decoding a struct, tuple or `()` without a name into a Go struct is an error.
 
 ## Limits
 
