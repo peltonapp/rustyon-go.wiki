@@ -208,7 +208,7 @@ Attributes at the start of a document enable extensions:
 | `unwrap_variant_newtypes` | `Shape(x: 1)` instead of `Shape((x: 1))` |
 | `explicit_struct_names` | requires struct names to be written |
 
-Other attributes ron-rs knows are accepted and ignored: `#![type = "my::Type"]` and `#![schema = "path/to/schema.ron"]` (a string value is required). They can be mixed with `#![enable(...)]` lines. Unknown extension names are a syntax error, and so is an empty list: `#![enable()]` fails with `expected identifier`. The [Formatter](Formatter) does not accept `type` and `schema` attributes yet (see the note on that page). rustyon records the extensions in [`Document.Extensions`](Value-Tree#document-and-extensions); its decoder always accepts the implicit and unwrapped forms. When `explicit_struct_names` is enabled, decoding a struct, tuple or `()` without a name into a Go struct is an error.
+Other attributes ron-rs knows are accepted and ignored: `#![type = "my::Type"]` and `#![schema = "path/to/schema.ron"]` (a string value is required). They can be mixed with `#![enable(...)]` lines. Unknown extension names are a syntax error, and so is an empty list: `#![enable()]` fails with `expected identifier`. The [Formatter](Formatter) accepts them too and keeps them as written. rustyon records the extensions in [`Document.Extensions`](Value-Tree#document-and-extensions); its decoder always accepts the implicit and unwrapped forms. When `explicit_struct_names` is enabled, decoding a struct, tuple or `()` without a name into a Go struct is an error.
 
 ## Limits
 

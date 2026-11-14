@@ -23,6 +23,7 @@ GameConfig(
 - **Dynamic `Value` tree** for documents of unknown shape, including 128-bit integers, ordered maps and struct names.
 - **Formatter that keeps comments**, like `gofmt` for `.ron` files. It keeps number spellings, raw strings and your choice between one-line and multi-line collections.
 - **Full ron-rs grammar**: raw strings, byte strings, byte literals, nested block comments, number suffixes, raw identifiers, ranges and `#![enable(...)]` attributes. The parser matches ron-rs 0.12.3 exactly, checked by a [differential test suite](RON-Syntax#compatibility-with-ron-rs) against a Rust oracle.
+- **Comment-preserving edits.** `ParseEditable` changes, adds and deletes values by path (`users[0].name`) and leaves comments, number spellings and layout alone. See [Editing](Editing).
 - **JSON conversion** in the `ronjson` package, and a `rustyon` CLI to format, validate, query (`get`) and convert files to and from JSON, YAML and TOML, with `file:line:col` errors that show the source line and a caret.
 - **Zero dependencies**, Go 1.24 or newer.
 
@@ -82,6 +83,7 @@ out, err := rustyon.MarshalIndent(c, "", "    ")
 | [Enums](Enums) | Rust enums as Go interfaces, `RegisterEnum`, `RegisterUnitEnum`, registries |
 | [Value Tree](Value-Tree) | `Parse`, `ParseDocument` and the dynamic `Value` types |
 | [Formatter](Formatter) | `Format` and `FormatIndent` layout rules with before and after examples |
+| [Editing](Editing) | `ParseEditable` and `Editable`: change values, add and delete fields in place while keeping comments and layout |
 | [CLI](CLI) | The `rustyon` command: `fmt`, `validate`, `get`, and conversion to and from JSON, YAML and TOML |
 | [JSON Conversion](JSON-Conversion) | The `ronjson` package and what is lost on the way to JSON |
 | [RON Syntax](RON-Syntax) | Reference of the RON grammar this library accepts |

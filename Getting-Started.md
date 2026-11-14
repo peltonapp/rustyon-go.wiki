@@ -43,6 +43,9 @@ Things to notice:
 
 - `WindowTitle` matches `window_title` without a tag. Go field names are converted to `snake_case` (see [Struct Tags](Struct-Tags)).
 - The struct name `Config(...)` in the input is accepted but not checked against the Go type.
+- `Unmarshal` and `Decoder` decode straight from the source text into your Go value, without building a [`Value`](Value-Tree) tree first. The tree is only built for the parts that need it: values going into `any`, a `rustyon.Value`, a registered enum, or a type with `UnmarshalRON` or `UnmarshalText`.
+- If decoding fails, the target may be partially modified: fields decoded before the error keep their new values. Decode into a fresh variable if you need all or nothing.
+- `UnmarshalRON` and `UnmarshalText` methods run at most once per value, even when a later part of the input is invalid.
 - `[2]int` decodes from the tuple `(800, 600)`. Arrays and slices accept both lists and tuples.
 - `*int` is an `Option`: `Some(60)`, `None`, or a plain `60` all work.
 - Unknown fields are ignored. Use a `Decoder` with `DisallowUnknownFields` to reject them.

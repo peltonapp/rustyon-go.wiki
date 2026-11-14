@@ -26,7 +26,22 @@ Every before and after pair on this page is the real output of `Format`, and for
 Two details of the ron-rs grammar that the formatter keeps apart:
 
 - **Unit and the empty tuple.** `()` is unit and stays `()`. An empty tuple, written with anything between the parentheses, is printed as `( )` (`(` newline `)` becomes `( )`), so the two keep their different meaning. A named empty tuple is written `Foo()`: `Foo( )` becomes `Foo()`.
-- **`type` and `schema` attributes.** `Parse` and `ParseDocument` accept `#![type = "..."]` and `#![schema = "..."]`, but `Format` currently rejects them with a syntax error (`unexpected character '='`), because the formatter only knows `#![enable(...)]`. Documents with those attributes can be validated but not formatted yet.
+- **`type` and `schema` attributes.** `Format` accepts exactly what `Parse` accepts, because the two share one parser. That includes `#![type = "..."]` and `#![schema = "..."]`, which are kept as written, each on its own line:
+
+  ```ron
+  #![type = "my::T"]
+  #![schema = "s.ron"]
+  #![enable(implicit_some)] (a:1)
+  ```
+
+  becomes
+
+  ```ron
+  #![type = "my::T"]
+  #![schema = "s.ron"]
+  #![enable(implicit_some)]
+  (a: 1)
+  ```
 
 ## Spacing and one line collections
 
@@ -354,10 +369,10 @@ fmt.Printf("%q\n", out)
 ```go
 _, err := rustyon.Format([]byte("(a: [1, 2)"))
 fmt.Println(err)
-// rustyon: syntax error at 1:10: expected ',' or ']', found ')'
+// rustyon: syntax error at 1:10: expected ',' or ']'
 ```
 
-The formatter has its own parser, so its error messages for the same input can be worded slightly differently from those of `Parse`.
+The formatter shares its parser with `Parse`, so a document is accepted by `Format` exactly when `Parse` accepts it, with the same errors. To change values in a document while keeping its comments, see [Editing](Editing); `Editable.Format` formats an edited document.
 
 ## Format versus MarshalIndent
 

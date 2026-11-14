@@ -4,7 +4,7 @@ rustyon returns typed errors, in the style of `encoding/json`. Use `errors.As` t
 
 | Error | Returned by | When |
 | --- | --- | --- |
-| [`*SyntaxError`](#syntaxerror) | `Parse`, `ParseDocument`, `Unmarshal`, `Decoder.Decode`, `Format`, `FormatIndent`, `ronjson.ToJSON` | the input is not valid RON |
+| [`*SyntaxError`](#syntaxerror) | `Parse`, `ParseDocument`, `Unmarshal`, `Decoder.Decode`, `Format`, `FormatIndent`, `ParseEditable`, `ronjson.ToJSON` | the input is not valid RON |
 | [`*UnmarshalTypeError`](#unmarshaltypeerror) | `Unmarshal`, `Decoder.Decode`, `FromValue` | a RON value does not fit the Go type |
 | [`*UnknownFieldError`](#unknownfielderror) | `Decoder.Decode` with `DisallowUnknownFields` | the input has a field the Go struct lacks |
 | [`*InvalidUnmarshalError`](#invalidunmarshalerror) | `Unmarshal`, `Decoder.Decode`, `FromValue` | the target is not a non-nil pointer |
@@ -49,7 +49,17 @@ The [`rustyon` CLI](CLI#error-output) prints these errors as `file:line:col: mes
 
 More examples are listed on [RON Syntax](RON-Syntax#common-syntax-errors).
 
+`Unmarshal` and `Decoder` report syntax errors with the same message and position as `Parse`, even though they decode without building a tree. When an error is returned, the decode target may already be partially filled in.
+
 ## UnmarshalTypeError
+
+A map key that is not comparable in Go (for example a list used as a key of a `map[any]int`) is reported as this error too:
+
+```go
+var m map[any]int
+fmt.Println(rustyon.Unmarshal([]byte("{[1]: 2}"), &m))
+// rustyon: cannot unmarshal list into Go value of type map[interface {}]int: map key is not comparable in Go
+```
 
 ```go
 type UnmarshalTypeError struct {

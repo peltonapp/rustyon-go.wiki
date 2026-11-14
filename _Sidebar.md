@@ -12,6 +12,7 @@
 **Tools**
 
 - [Formatter](Formatter)
+- [Editing](Editing)
 - [CLI](CLI)
 - [JSON Conversion](JSON-Conversion)
 

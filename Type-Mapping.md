@@ -212,7 +212,7 @@ string Red
 int64 5
 ```
 
-Map keys in a `map[any]any` must be comparable in Go: a list or map used as a key is an error. Integer keys too large for `uint64` become their decimal string, because `*big.Int` keys would compare by pointer.
+Map keys in a `map[any]T` must be comparable in Go: a list or map used as a key is an [`*UnmarshalTypeError`](Errors#unmarshaltypeerror) (`map key is not comparable in Go`), never a panic. Integer keys too large for `uint64` become their decimal string, because `*big.Int` keys would compare by pointer.
 
 ## Pointers and Option
 
@@ -324,7 +324,7 @@ type Unmarshaler interface {
 ```
 
 - `MarshalRON` must return a single valid RON value. The output is parsed and embedded; if it is invalid or the method returns an error, `Marshal` returns a [`*MarshalerError`](Errors#marshalererror).
-- `UnmarshalRON` receives the value re-encoded as compact RON. Comments and literal spellings from the source are not preserved.
+- `UnmarshalRON` receives the value re-encoded as compact RON. Comments and literal spellings from the source are not preserved. The method is called at most once per value, also when a later part of the document turns out to be invalid.
 - `Marshaler` is checked before `TextMarshaler`; both may use value or pointer receivers.
 
 ```go
