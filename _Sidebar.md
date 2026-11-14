@@ -6,6 +6,7 @@
 - [Type Mapping](Type-Mapping)
 - [Struct Tags](Struct-Tags)
 - [Enums](Enums)
+- [Pretty Printing](Pretty-Printing)
 - [Value Tree](Value-Tree)
 - [Errors](Errors)
 

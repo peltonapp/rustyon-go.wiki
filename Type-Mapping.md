@@ -17,7 +17,8 @@ This page lists how Go values become RON and how RON values become Go values. Th
 | `[]byte` (any slice of a `uint8` based type) | byte string | `b"hi\x00"` |
 | other slices, arrays | list | `[1,2]`, `["a","b"]` |
 | maps | map, entries sorted by key | `{"a":1,"b":2}` |
-| structs | struct with `snake_case` field names | `(a:1,b:2)` |
+| structs | struct with `snake_case` field names, or another [naming strategy](Struct-Tags#field-naming-strategies) | `(a:1,b:2)` |
+| `rustyon.Raw` | the stored RON text, laid out like the surrounding output; nil is `None` | `(x:3,y:4)` |
 | structs with the `tuple` option | tuple | `(1.0,2.5)` |
 | structs without fields | unit | `()` |
 | pointer, non-nil | `Some(v)` | `Some(7)` |
@@ -120,6 +121,7 @@ Details:
 | registered enum interfaces | variants, see [Enums](Enums) |
 | registered unit enums | identifiers or strings naming a variant |
 | `rustyon.Value` | anything; the tree is stored as is |
+| `rustyon.Raw` | anything; the text of the value is stored, see [Raw values](#raw-values) |
 | a concrete `Value` type such as `rustyon.Struct` | a value of exactly that kind (use `rustyon.Value` when the kind can vary) |
 | `Unmarshaler` | anything; `UnmarshalRON` gets the value re-encoded as compact RON |
 | `encoding.TextUnmarshaler` | strings and identifiers |
@@ -381,3 +383,101 @@ fmt.Println(string(out)) // (name:"lint",config:Rules(max:3,deny:[Unused]))
 ```
 
 See [Value Tree](Value-Tree) for working with the tree.
+
+## Raw values
+
+`rustyon.Raw` is a `[]byte` that holds one RON value as text, like `json.RawMessage`. Use it to delay decoding of part of a document until you know its type, or to pass a value through. Unlike a `Value`, no tree is built: the text is copied.
+
+```go
+type Envelope struct {
+    Kind    string
+    Payload rustyon.Raw // decoded once Kind is known
+}
+
+var e Envelope
+err := rustyon.Unmarshal([]byte(`(kind: "point", payload: (x: 3, y: 4 /* kept */))`), &e)
+fmt.Printf("%s %v\n", e.Payload, err)
+// (x: 3, y: 4 /* kept */) <nil>
+
+var p struct{ X, Y int }
+fmt.Println(e.Payload.Decode(&p), p) // <nil> {3 4}
+
+out, _ := rustyon.Marshal(e)
+fmt.Println(string(out))
+// (kind:"point",payload:(x:3,y:4))
+```
+
+Rules:
+
+- **Decoding** captures the text of the value exactly as written, comments included, as long as the document enables no extensions. With `#![enable(...)]` the value is stored as compact RON printed from its parse tree, so that the text means the same without the extensions: `payload: Some(1) /* c */` under `implicit_some` is stored as `Some(1)`.
+- **Encoding** requires the text to be a single valid RON value, otherwise `Marshal` fails. The value is parsed and written in the layout of the surrounding output, so comments and spacing inside it are not kept, as the output above shows. A nil `Raw` is written as `None`.
+
+  ```text
+  rustyon: error calling MarshalRON for type rustyon.Raw: rustyon: syntax error at 1:4: unexpected end of input
+  ```
+
+- `Raw.Decode(v)` is `Unmarshal(raw, v)`.
+- `Raw` works anywhere a value does: struct fields, slice elements, map values (`map[string]rustyon.Raw`) and as the element type of a [flatten catch-all map](Struct-Tags#catch-all-map).
+- Although `Raw` is a byte slice, it is written as RON, not as a byte string, because it implements `Marshaler`.
+
+A typical use is dispatching on a tag:
+
+```go
+type Point struct{ X, Y int }
+type Config struct {
+    MaxFPS int
+    Title  string
+}
+
+docs := `(kind: "point", payload: (x: 1, y: 2))
+(kind: "config", payload: (max_fps: 60, title: "T"))`
+dec := rustyon.NewDecoder(strings.NewReader(docs))
+for dec.More() {
+    env, err := rustyon.DecodeAs[Envelope](dec)
+    if err != nil {
+        log.Fatal(err)
+    }
+    switch env.Kind {
+    case "point":
+        pt, err := rustyon.UnmarshalAs[Point](env.Payload)
+        fmt.Println("point", pt, err)
+    case "config":
+        c, err := rustyon.UnmarshalAs[Config](env.Payload)
+        fmt.Println("config", c, err)
+    }
+}
+```
+
+```text
+point {1 2} <nil>
+config {60 T} <nil>
+```
+
+## Generic helpers
+
+`UnmarshalAs[T]` and `DecodeAs[T]` return the value instead of filling a pointer:
+
+```go
+func UnmarshalAs[T any](data []byte, opts ...DecodeOptions) (T, error)
+func DecodeAs[T any](dec *Decoder) (T, error)
+```
+
+```go
+c, err := rustyon.UnmarshalAs[Config]([]byte(`(max_fps: 60)`))
+fmt.Println(c, err) // {60 } <nil>
+```
+
+`UnmarshalAs` takes an optional `DecodeOptions` (only the first is used) for [field naming](Struct-Tags#field-naming-strategies), unknown field handling and a registry, exactly like `UnmarshalWith`:
+
+```go
+c, err = rustyon.UnmarshalAs[Config]([]byte(`(maxFps: 61, extra: 1)`),
+    rustyon.DecodeOptions{FieldNaming: rustyon.CamelCase, DisallowUnknownFields: true})
+fmt.Println(c, err)
+// {61 } rustyon: unknown field "extra" for type main.Config
+
+_, err = rustyon.UnmarshalAs[Config]([]byte(`(max_fps: "x")`))
+fmt.Println(err)
+// rustyon: cannot unmarshal string into Go value of type int at max_fps
+```
+
+On error, the returned value holds whatever was decoded before the error, as with `Unmarshal`. `DecodeAs` reads the next value from a `Decoder`, as `Decode` does, and returns `io.EOF` when the stream is finished.

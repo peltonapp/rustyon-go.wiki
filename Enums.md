@@ -60,6 +60,8 @@ The API:
 | `Variant[T any](name string) VariantSpec` | Declares that Go type `T` is the variant called `name`. |
 | `RegisterEnum[I any](variants ...VariantSpec)` | Registers interface `I` as an enum in `DefaultRegistry`. |
 | `RegisterEnumIn[I any](r *Registry, variants ...VariantSpec)` | Same, into a specific registry. |
+| `RegisterEnumWith[I any](opts EnumOptions, variants ...VariantSpec)` | Like `RegisterEnum` with another [representation](#other-representations): internally tagged, adjacently tagged or untagged. |
+| `RegisterEnumWithIn[I any](r *Registry, opts EnumOptions, variants ...VariantSpec)` | Same, into a specific registry. |
 | `RegisterUnitEnum[T comparable](names map[T]string)` | Registers a type whose values are data-less variants (Go constants). |
 | `RegisterUnitEnumIn[T comparable](r *Registry, names map[T]string)` | Same, into a specific registry. |
 | `NewRegistry() *Registry` | Creates an empty registry. |
@@ -184,6 +186,175 @@ rustyon.Unmarshal([]byte(`Circle(radius: 4.0)`), &c)
 out, _ := rustyon.Marshal(c)
 fmt.Println(c.Radius, string(out)) // 4 Circle(radius:4.0)
 ```
+
+## Other representations
+
+RON's native enum syntax (`Circle(radius: 1.5)`) is serde's external representation. Rust types that use `#[serde(tag = "...")]`, `#[serde(tag = "...", content = "...")]` or `#[serde(untagged)]` look different on disk. `RegisterEnumWith` takes an `EnumOptions` that selects the representation, using serde's names. The output matches what ron-rs reads and writes; the library's tests check this against a ron-rs oracle.
+
+```go
+type EnumOptions struct {
+    Tag      string
+    Content  string
+    Untagged bool
+}
+```
+
+| Rust attribute | `EnumOptions` | `Circle { radius: 1.5 }` is written as |
+| --- | --- | --- |
+| none (default) | zero value, or use `RegisterEnum` | `Circle(radius:1.5)` |
+| `#[serde(tag = "type")]` | `{Tag: "type"}` | `(type:"Circle",radius:1.5)` |
+| `#[serde(tag = "t", content = "c")]` | `{Tag: "t", Content: "c"}` | `(t:Circle,c:(radius:1.5))` |
+| `#[serde(untagged)]` | `{Untagged: true}` | `(radius:1.5)` |
+
+The examples use these types. `Circle`, `Rect`, `Empty` and `Label` are the ones from the top of the page; `Poly` is new:
+
+```go
+type Poly struct {
+    Sides int
+    Name  *string
+}
+func (Poly) isShape() {}
+
+name := "tri"
+```
+
+Register each representation into its own registry (one interface has one representation) and pass the registry with `EncodeOptions` and `DecodeOptions`:
+
+### Internally tagged
+
+```go
+internal := rustyon.NewRegistry()
+rustyon.RegisterEnumWithIn[Shape](internal, rustyon.EnumOptions{Tag: "type"},
+    rustyon.Variant[Circle]("Circle"),
+    rustyon.Variant[Poly]("Poly"),
+    rustyon.Variant[Empty]("Empty"),
+)
+
+shapes := []Shape{Circle{1.5}, Poly{3, &name}, Empty{}}
+out, _ := rustyon.MarshalWith(shapes, rustyon.EncodeOptions{Registry: internal})
+fmt.Println(string(out))
+// [(type:"Circle",radius:1.5),(type:"Poly",sides:3,name:Some("tri")),(type:"Empty")]
+```
+
+The variant is a struct with an extra field that holds the variant name as a string. A unit variant is just `(type:"Empty")`. When decoding, the tag may appear anywhere and may be a string or an identifier:
+
+```go
+var back []Shape
+err := rustyon.UnmarshalWith([]byte(`[(radius: 2.0, type: Circle), (type: "Empty")]`), &back,
+    rustyon.DecodeOptions{Registry: internal})
+fmt.Printf("%#v %v\n", back, err)
+// []main.Shape{main.Circle{Radius:2}, main.Empty{}} <nil>
+```
+
+Rules and limits, as in serde:
+
+- Variants must be structs (including unit structs), or newtypes around a struct or a map with string keys. Tuple variants and newtypes around other types cannot be encoded:
+
+  ```text
+  rustyon: unsupported value: variant Rect of an internally tagged enum cannot be a tuple
+  rustyon: unsupported value: variant Label of an internally tagged enum must contain a struct or a map
+  ```
+
+- A struct variant must not have a field with the same name as the tag.
+- Decoding errors say what is wrong with the tag:
+
+  ```text
+  rustyon: cannot unmarshal struct into Go value of type main.Shape: missing the "type" field
+  rustyon: cannot unmarshal struct into Go value of type main.Shape: unknown variant "Nope"
+  rustyon: cannot unmarshal struct into Go value of type main.Shape: the "type" field must be a string
+  ```
+
+- A concrete variant type decodes with or without the tag, but a wrong tag is rejected.
+- With `DisallowUnknownFields`, the tag field itself is not unknown.
+
+### Adjacently tagged
+
+```go
+adj := rustyon.NewRegistry()
+rustyon.RegisterEnumWithIn[Shape](adj, rustyon.EnumOptions{Tag: "t", Content: "c"},
+    rustyon.Variant[Circle]("Circle"),
+    rustyon.Variant[Rect]("Rect"),
+    rustyon.Variant[Label]("Label"),
+    rustyon.Variant[Empty]("Empty"),
+)
+
+out, _ := rustyon.MarshalWith([]Shape{Circle{1}, Rect{W: 2, H: 3}, Label("hi"), Empty{}},
+    rustyon.EncodeOptions{Registry: adj})
+fmt.Println(string(out))
+// [(t:Circle,c:(radius:1.0)),(t:Rect,c:(2.0,3.0)),(t:Label,c:"hi"),(t:Empty)]
+```
+
+Any variant kind works here, because the content has its own field. The tag is written as an identifier, as serde does, and a unit variant leaves out the content. Decoding accepts the tag as an identifier or a string, the fields in either order, and `c: ()` for a unit variant:
+
+```go
+var ab []Shape
+err := rustyon.UnmarshalWith(
+    []byte(`[(c: "y", t: "Label"), (t: "Empty", c: ()), (t: Rect, c: (3.0, 4.0))]`),
+    &ab, rustyon.DecodeOptions{Registry: adj})
+fmt.Printf("%#v %v\n", ab, err)
+// []main.Shape{"y", main.Empty{}, main.Rect{_:struct {}{}, W:3, H:4}} <nil>
+```
+
+### Untagged
+
+```go
+unt := rustyon.NewRegistry()
+rustyon.RegisterEnumWithIn[Shape](unt, rustyon.EnumOptions{Untagged: true},
+    rustyon.Variant[Circle]("Circle"),
+    rustyon.Variant[Poly]("Poly"),
+    rustyon.Variant[Rect]("Rect"),
+    rustyon.Variant[Label]("Label"),
+    rustyon.Variant[Empty]("Empty"),
+)
+
+out, _ := rustyon.MarshalWith(
+    []Shape{Circle{1}, Poly{2, &name}, Rect{W: 3, H: 4}, Label("l"), Empty{}},
+    rustyon.EncodeOptions{Registry: unt})
+fmt.Println(string(out))
+// [(radius:1.0),(sides:2,name:Some("tri")),(3.0,4.0),"l",()]
+```
+
+The variant is written as its content alone, with no variant name. Decoding tries the variants in registration order and takes the first that fits:
+
+- a struct variant fits when the input has **all** of its fields. Pointer, interface, `omitempty` and `omitzero` fields may be missing. Fields the variant does not know are ignored, unless `DisallowUnknownFields` is set;
+- a tuple variant fits a tuple of the right length;
+- a unit variant fits `()` only;
+- a newtype variant fits when its inner type decodes the value.
+
+```go
+var ub []Shape
+err := rustyon.UnmarshalWith(
+    []byte(`[(sides: 1), (radius: 2.0, junk: 1), (3.0, 4.0), "s", ()]`),
+    &ub, rustyon.DecodeOptions{Registry: unt})
+fmt.Printf("%#v %v\n", ub, err)
+// []main.Shape{main.Poly{Sides:1, Name:(*string)(nil)}, main.Circle{Radius:2}, main.Rect{_:struct {}{}, W:3, H:4}, "s", main.Empty{}} <nil>
+```
+
+`(sides: 1)` fits `Poly` (the `Name` pointer may be missing), `(radius: 2.0, junk: 1)` fits `Circle`, `"s"` fits `Label`. If nothing fits, decoding fails:
+
+```text
+rustyon: cannot unmarshal struct into Go value of type main.Shape: no variant matches
+```
+
+Because the first match wins, order matters: put variants with more fields first when one variant's fields are a subset of another's. A failed attempt leaves nothing behind in the result. Decoding an untagged enum tries each variant, so it costs more than the other representations, see [Performance](Performance#time).
+
+### Registration rules
+
+`RegisterEnumWith` panics, like `RegisterEnum`, for invalid options:
+
+| Mistake | Panic message |
+| --- | --- |
+| `Content` without `Tag` | `rustyon: RegisterEnum main.Shape: Content requires Tag` |
+| `Untagged` with `Tag` or `Content` | `rustyon: RegisterEnum main.Shape: Untagged cannot be combined with Tag or Content` |
+| `Tag` equal to `Content` | `rustyon: RegisterEnum main.Shape: Tag and Content must differ` |
+| `Tag` or `Content` that is not a valid identifier | `rustyon: RegisterEnum main.Shape: Tag and Content must be valid identifiers` |
+| registering an interface again with another representation | `rustyon: RegisterEnum main.Shape: already registered with another representation` |
+
+Registering the same interface again with the same options adds variants, as with `RegisterEnum`. `RegisterEnumIn` is `RegisterEnumWithIn` with the zero `EnumOptions`.
+
+A type that is a variant of several enums with different representations or names is only treated as a variant when it is stored in one of their interfaces, not when it is encoded or decoded on its own (see [A type in several enums](#a-type-in-several-enums)).
+
+The representation applies to the registry that you pass with `EncodeOptions.Registry`, `DecodeOptions.Registry`, `Encoder.SetRegistry` or `Decoder.SetRegistry`, so the same Go types can be written in different styles by using different registries.
 
 ## Unit enums on Go constants
 

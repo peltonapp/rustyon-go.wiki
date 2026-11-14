@@ -125,6 +125,38 @@ option      none=true
 identifier  rustyon.Ident
 ```
 
+## Printing values
+
+The composite value types have a `String()` method that returns compact RON, so `fmt.Println`, `%v` and `%s` show RON instead of Go's struct syntax (`{Player [{name ...}]}`). The types are `Unit`, `Option`, `List`, `Map`, `MapEntry`, `Tuple`, `Field` and `Struct`.
+
+```go
+v, _ := rustyon.Parse([]byte(`Player(name: "Ferris", pos: (1.5, -2), items: ["a", "b"], scores: {"x": 1, "y": 2}, nick: Some("fe"), none: None, unit: ())`))
+s := v.(rustyon.Struct)
+fmt.Println(s)
+for _, f := range s.Fields {
+    fmt.Printf("%-6s %-14T %v\n", f.Name, f.Value, f.Value)
+}
+fmt.Println(s.Fields[3].Value.(rustyon.Map)[0]) // a MapEntry
+fmt.Println(s.Fields[0])                        // a Field
+```
+
+```text
+Player(name:"Ferris",pos:(1.5,-2),items:["a","b"],scores:{"x":1,"y":2},nick:Some("fe"),none:None,unit:())
+name   rustyon.String Ferris
+pos    rustyon.Tuple  (1.5,-2)
+items  rustyon.List   ["a","b"]
+scores rustyon.Map    {"x":1,"y":2}
+nick   rustyon.Option Some("fe")
+none   rustyon.Option None
+unit   rustyon.Unit   ()
+"x":1
+name:"Ferris"
+```
+
+`MapEntry` prints as `key:value` and `Field` as `name:value`. The output is the compact form of [`Marshal`](Getting-Started#marshal-and-marshalindent), without spaces.
+
+The scalar types `Bool`, `Float`, `String`, `Char`, `Bytes` and `Ident` have no `String()` method on purpose: their Go formatting is what code that prints them expects, so a `String` prints as `Ferris` without quotes, as seen above. Inside a list or struct the same string appears as `"Ferris"`, because the container prints RON. `Int` prints its number. To get the RON text of any single value, scalars included, pass it to `rustyon.Marshal`.
+
 ## Int
 
 RON integers can be 128 bits wide, so `Int` is not a Go integer type. Values that fit into an `int64` are stored inline; larger ones use a `big.Int`. The zero value is 0.

@@ -49,7 +49,8 @@ Things to notice:
 - `[2]int` decodes from the tuple `(800, 600)`. Arrays and slices accept both lists and tuples.
 - `*int` is an `Option`: `Some(60)`, `None`, or a plain `60` all work.
 - Unknown fields are ignored. Use a `Decoder` with `DisallowUnknownFields` to reject them.
-- Field names match exactly first, then case-insensitively.
+- Field names match exactly first, then case-insensitively. Use [`UnmarshalWith`](#options-without-an-encoder-or-decoder) for other naming styles such as `camelCase`.
+- `rustyon.UnmarshalAs[Config](data)` returns the value instead of filling a pointer.
 
 The full set of conversions is on [Type Mapping](Type-Mapping).
 
@@ -89,6 +90,7 @@ Notes:
 - The `labels` field is skipped because of `omitempty`.
 - Pretty output uses trailing commas. Tuples whose elements are all scalars (or nested scalar tuples and options) stay on one line, such as `pos: (1, 2)`.
 - Neither function appends a trailing newline.
+- For more layout control (compact lists, depth limit, escaped non-ASCII, numbered list elements) use `MarshalWithConfig`, see [Pretty Printing](Pretty-Printing).
 
 ## Decoder
 
@@ -100,6 +102,9 @@ Notes:
 | `More() bool` | Reports whether another value follows. If reading or the first tokens fail, it returns `true` so that `Decode` reports the error. |
 | `DisallowUnknownFields()` | Makes `Decode` return an [`*UnknownFieldError`](Errors#unknownfielderror) for struct fields without a Go counterpart. |
 | `SetRegistry(r *Registry)` | Uses `r` for enums instead of `DefaultRegistry`. `nil` selects `DefaultRegistry`. |
+| `SetFieldNaming(n NamingStrategy)` | Matches field names without a tag with `n` instead of `snake_case`. See [Struct Tags](Struct-Tags#field-naming-strategies). |
+
+For a single value, `rustyon.DecodeAs[T](dec)` returns the value instead of filling a pointer, see [Type Mapping](Type-Mapping#generic-helpers).
 
 ### Reading a stream of values
 
@@ -166,6 +171,8 @@ if errors.As(err, &ufe) {
 | `SetImplicitSome(on bool)` | Writes non-nil pointers as the plain value instead of `Some(value)` and adds `#![enable(implicit_some)]` to the output. |
 | `SetUnwrapNewtypes(on bool)` | Writes tuple structs with a single field as their inner value and adds `#![enable(unwrap_newtypes)]` to the output. |
 | `SetRegistry(r *Registry)` | Uses `r` for enums instead of `DefaultRegistry`. `nil` selects `DefaultRegistry`. |
+| `SetFieldNaming(n NamingStrategy)` | Names fields without a tag with `n` instead of `snake_case`. See [Struct Tags](Struct-Tags#field-naming-strategies). |
+| `SetPrettyConfig(cfg *PrettyConfig)` | Pretty prints with a full [layout configuration](Pretty-Printing). `nil` switches back to compact output. Replaces `SetIndent`. |
 
 ```go
 type Meters struct {
@@ -208,6 +215,53 @@ In compact mode the extension header is written directly in front of the value, 
 
 Nested options keep their inner `Some` under `SetImplicitSome`, so a pointer to a nil pointer is written as `Some(None)` and round trips correctly.
 
+## Options without an Encoder or Decoder
+
+`Marshal` and `Unmarshal` have no options. When you want some for a single call, use `MarshalWith` and `UnmarshalWith`. Their option structs behave like `Marshal` and `Unmarshal` when left at the zero value.
+
+| `EncodeOptions` field | Same as |
+| --- | --- |
+| `FieldNaming NamingStrategy` | `Encoder.SetFieldNaming` |
+| `StructNames bool` | `Encoder.SetStructNames` |
+| `ImplicitSome bool` | `Encoder.SetImplicitSome` |
+| `UnwrapNewtypes bool` | `Encoder.SetUnwrapNewtypes` |
+| `Registry *Registry` | `Encoder.SetRegistry`; nil is `DefaultRegistry` |
+| `Pretty *PrettyConfig` | `Encoder.SetPrettyConfig`; nil is compact output |
+
+| `DecodeOptions` field | Same as |
+| --- | --- |
+| `FieldNaming NamingStrategy` | `Decoder.SetFieldNaming` |
+| `DisallowUnknownFields bool` | `Decoder.DisallowUnknownFields` |
+| `Registry *Registry` | `Decoder.SetRegistry`; nil is `DefaultRegistry` |
+
+```go
+type Window struct {
+    WindowTitle string
+    MaxFPS      int
+}
+
+out, _ := rustyon.MarshalWith(Window{"main", 60}, rustyon.EncodeOptions{
+    FieldNaming: rustyon.CamelCase,
+    StructNames: true,
+    Pretty:      &rustyon.PrettyConfig{Indent: "  "},
+})
+fmt.Println(string(out))
+
+var w Window
+err := rustyon.UnmarshalWith(out, &w, rustyon.DecodeOptions{FieldNaming: rustyon.CamelCase, DisallowUnknownFields: true})
+fmt.Println(w, err)
+```
+
+```text
+Window(
+  windowTitle: "main",
+  maxFps: 60,
+)
+{main 60} <nil>
+```
+
+`MarshalWithConfig(v, cfg)` is shorthand for `MarshalWith` with only `Pretty` set. For a single value without a pointer, `UnmarshalAs[T](data)` is `Unmarshal` that returns the value. See [Type Mapping](Type-Mapping#generic-helpers).
+
 ## Custom registries
 
 Enums registered with `rustyon.RegisterEnum` go into `rustyon.DefaultRegistry`, which `Marshal`, `Unmarshal` and all encoders and decoders use by default. To keep a separate set of enums, create a registry and pass it to an `Encoder` and `Decoder`:
@@ -239,7 +293,8 @@ fmt.Printf("%#v\n", zoo[0]) // main.Cat{Lives:9}
 ## Next steps
 
 - [Type Mapping](Type-Mapping) for every Go type
-- [Struct Tags](Struct-Tags) for naming and layout control
-- [Enums](Enums) for Rust enums
+- [Struct Tags](Struct-Tags) for naming strategies, `flatten` and tags
+- [Pretty Printing](Pretty-Printing) for output layout
+- [Enums](Enums) for Rust enums, including serde's tagged and untagged forms
 - [Value Tree](Value-Tree) for documents of unknown shape
 - [Errors](Errors) for error handling

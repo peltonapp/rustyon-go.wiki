@@ -51,6 +51,117 @@ fmt.Println(string(out))
 
 Unexported fields are ignored.
 
+## Field naming strategies
+
+`snake_case` is the default, but not every RON file follows it. A `NamingStrategy` picks another convention for Go field names that have no explicit `ron:"name"` tag.
+
+| Strategy | serde name | `MaxHP` | `HTTPServer` |
+| --- | --- | --- | --- |
+| `SnakeCase` (default) | `snake_case` | `max_hp` | `http_server` |
+| `CamelCase` | `camelCase` | `maxHp` | `httpServer` |
+| `PascalCase` | `PascalCase` | `MaxHp` | `HttpServer` |
+| `ScreamingSnakeCase` | `SCREAMING_SNAKE_CASE` | `MAX_HP` | `HTTP_SERVER` |
+| `KebabCase` | `kebab-case` | `r#max-hp` | `r#http-server` |
+| `ScreamingKebabCase` | `SCREAMING-KEBAB-CASE` | `r#MAX-HP` | `r#HTTP-SERVER` |
+| `LowerCase` | `lowercase` | `maxhp` | `httpserver` |
+| `UpperCase` | `UPPERCASE` | `MAXHP` | `HTTPSERVER` |
+| `Identity` | `identity` | `MaxHP` | `HTTPServer` |
+
+The kebab strategies produce names that are not plain RON identifiers, so they are written as raw identifiers (`r#max-hp`). They round trip, but a file written by hand for them needs the `r#` prefix. Words are split the same way as for `snake_case`, so `HTTPServer` is the words `http` and `server`.
+
+`NamingStrategy.String()` returns the serde name and `NamingStrategy.Name(goName)` converts a single name:
+
+```go
+s := rustyon.CamelCase
+fmt.Println(s, s.Name("MaxHP")) // camelCase maxHp
+```
+
+### Setting the strategy
+
+For everything one call handles:
+
+```go
+type Stats struct {
+    MaxHP      int
+    HTTPServer string
+    UserID     int
+}
+
+out, _ := rustyon.MarshalWith(Stats{1, "h", 2}, rustyon.EncodeOptions{FieldNaming: rustyon.CamelCase})
+fmt.Println(string(out))
+// (maxHp:1,httpServer:"h",userId:2)
+
+var s Stats
+err := rustyon.UnmarshalWith(out, &s, rustyon.DecodeOptions{FieldNaming: rustyon.CamelCase})
+fmt.Printf("%+v %v\n", s, err)
+// {MaxHP:1 HTTPServer:h UserID:2} <nil>
+```
+
+For a stream, use `Encoder.SetFieldNaming` and `Decoder.SetFieldNaming`. `UnmarshalAs[T]` takes `DecodeOptions` as an optional second argument, see [Type Mapping](Type-Mapping#generic-helpers).
+
+```go
+var buf bytes.Buffer
+enc := rustyon.NewEncoder(&buf)
+enc.SetFieldNaming(rustyon.ScreamingSnakeCase)
+enc.Encode(Stats{1, "h", 2})
+fmt.Print(buf.String())
+// (MAX_HP:1,HTTP_SERVER:"h",USER_ID:2)
+
+dec := rustyon.NewDecoder(&buf)
+dec.SetFieldNaming(rustyon.ScreamingSnakeCase)
+var back Stats
+err := dec.Decode(&back)
+fmt.Printf("%+v %v\n", back, err)
+// {MaxHP:1 HTTPServer:h UserID:2} <nil>
+```
+
+`MarshalWith` also takes `StructNames`, `ImplicitSome`, `UnwrapNewtypes`, a `Registry` and a [`Pretty`](Pretty-Printing) layout. `UnmarshalWith` takes `DisallowUnknownFields` and a `Registry`. The zero value of both option structs behaves exactly like `Marshal` and `Unmarshal`.
+
+### Per struct: rename_all
+
+Like serde's `#[serde(rename_all = "...")]`, a struct can choose its own naming with the `rename_all=` option on the blank `_ struct{}` field. It takes the serde names from the table above:
+
+```go
+type Window struct {
+    _     struct{} `ron:",rename_all=PascalCase"`
+    Title string
+    Size  [2]int
+}
+
+type Config struct {
+    WindowTitle string
+    MaxFPS      int
+    Explicit    int `ron:"Keep_This"`
+    Win         Window
+}
+
+out, _ := rustyon.MarshalWith(Config{"main", 60, 1, Window{Title: "t", Size: [2]int{800, 600}}},
+    rustyon.EncodeOptions{FieldNaming: rustyon.CamelCase, Pretty: &rustyon.PrettyConfig{CompactArrays: true}})
+fmt.Println(string(out))
+```
+
+```ron
+(
+    windowTitle: "main",
+    maxFps: 60,
+    Keep_This: 1,
+    win: (
+        Title: "t",
+        Size: [800, 600],
+    ),
+)
+```
+
+The rules:
+
+- An explicit `ron:"name"` tag always wins over any strategy (`Keep_This`).
+- `rename_all` on a struct beats the encoder or decoder default for that struct's own fields. It is not inherited by nested structs: `Win` is named by the default (`win`), while its fields use `PascalCase`.
+- An embedded struct that has its own `rename_all` keeps it for its fields, so an embedded `_ struct{} ron:",rename_all=SCREAMING_SNAKE_CASE"` struct with a field `InnerA` gives `INNER_A` next to the outer struct's `outerB`.
+- It also applies to the fields of [enum variants](Enums): a variant struct with `rename_all=camelCase` and a field `BigRad` is written `Circle(bigRad:2.0)`.
+- An unknown `rename_all` value is ignored, so the default strategy stays in effect.
+- When decoding, the lookup is exact first, then case-insensitive, with the chosen names. With `LowerCase`, the input `MAXHP` matches the field `MaxHP`.
+- The default naming does not see other styles: `Unmarshal` of `(windowTitle: "x")` leaves `WindowTitle` empty and does not fail.
+
 ## Tag options
 
 | Tag | Effect |
@@ -59,6 +170,8 @@ Unexported fields are ignored.
 | `ron:",omitempty"` | Skip the field when encoding if it is empty: `false`, `0`, `""`, a nil pointer or interface, or a slice, map, array or string of length 0. Structs are never empty. |
 | `ron:",omitzero"` | Skip the field when encoding if it is the zero value. If the type (or its pointer) has an `IsZero() bool` method, that method decides. |
 | `ron:"-"` | Never encode or decode the field. |
+| `ron:",flatten"` | Write the fields of a struct field inline in the parent, or collect unknown fields in a `map[string]T`. See [Flatten](#flatten). |
+| `ron:",rename_all=camelCase"` | On the blank `_` field only: name the struct's fields with another [strategy](#per-struct-rename_all). |
 
 `omitempty` and `omitzero` only affect encoding; they can be combined.
 
@@ -213,6 +326,88 @@ fmt.Println(string(out)) // (y:4)
 ```
 
 Here `x` exists in both `A` and `B` at the same depth and is dropped; for `y`, the tagged `B.Z` beats the untagged `A.Y`.
+
+## Flatten
+
+`ron:",flatten"` works like serde's `#[serde(flatten)]`. It has two uses.
+
+### Inline struct fields
+
+A field of struct type (or pointer to struct) with the `flatten` option has its fields written directly in the parent, instead of as a nested struct. Embedded structs without a tag name already behave like this, `flatten` does the same for named fields.
+
+```go
+type Common struct {
+    ID   int
+    Name string
+}
+
+type Outer struct {
+    Title string
+    Base  Common `ron:",flatten"`
+    Last  int
+}
+
+out, _ := rustyon.Marshal(Outer{"t", Common{1, "n"}, 9})
+fmt.Println(string(out))
+// (title:"t",id:1,name:"n",last:9)
+
+var o Outer
+err := rustyon.Unmarshal([]byte(`{"last": 3, "name": "z", "title": "q", "id": 4}`), &o)
+fmt.Printf("%+v %v\n", o, err)
+// {Title:q Base:{ID:4 Name:z} Last:3} <nil>
+```
+
+Fields may come in any order when decoding, and the input may even use map syntax as above. A nil pointer to a flattened struct writes nothing and is allocated on decode as soon as one of its fields appears in the input. The flattened struct keeps its own `rename_all`.
+
+### Catch-all map
+
+A field of type `map[string]T` with `flatten` collects every field that no other field matches when decoding, and is written as fields after the regular ones, sorted by key when encoding:
+
+```go
+type Meta struct {
+    _         struct{} `ron:",rename_all=camelCase"`
+    CreatedBy string
+}
+
+type Item struct {
+    Common `ron:",flatten"`
+    Meta   *Meta          `ron:",flatten"`
+    Extra  map[string]any `ron:",flatten"` // everything else
+}
+
+var it Item
+err := rustyon.Unmarshal([]byte(`(id: 7, name: "sword", createdBy: "me", damage: 12, tags: ["a"])`), &it)
+fmt.Println(it.ID, it.Name, it.Meta.CreatedBy, it.Extra, err)
+// 7 sword me map[damage:12 tags:[a]] <nil>
+
+out, _ := rustyon.Marshal(it)
+fmt.Println(string(out))
+// (id:7,name:"sword",createdBy:"me",damage:12,tags:["a"])
+
+out, _ = rustyon.MarshalIndent(it, "", "    ")
+fmt.Println(string(out))
+```
+
+```ron
+(
+    id: 7,
+    name: "sword",
+    createdBy: "me",
+    damage: 12,
+    tags: [
+        "a",
+    ],
+)
+```
+
+The round trip is lossless. Notes:
+
+- Because the map takes everything else, no field is unknown: [`DisallowUnknownFields`](Getting-Started#rejecting-unknown-fields) never fires for a struct with a catch-all map.
+- The element type can be concrete. With `Rest map[string]int` and the input `(a: 1, x: "no")`, the error names the field: `rustyon: cannot unmarshal string into Go value of type int at x`.
+- Keys are written as field names, so they must be valid identifiers. `Rest: map[string]int{"not valid": 1}` makes `Marshal` fail with `rustyon: unsupported value: invalid identifier "not valid"`.
+- Only maps with `string` keys can be catch-alls. On a `map[int]int` field the `flatten` option is ignored and the field stays an ordinary field, written as `skip:{}`.
+- A non-flattened struct field stays nested: `Sub Common` is written as `sub:(id:2,name:"x")`.
+- With [`Raw`](Type-Mapping#raw-values) as the element type (`map[string]rustyon.Raw`) the unknown fields are kept as text.
 
 ## Decoding: exact, then case-insensitive
 

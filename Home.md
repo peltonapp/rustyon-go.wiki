@@ -17,9 +17,11 @@ GameConfig(
 ## Features
 
 - **`Marshal` and `Unmarshal`** with an `encoding/json` style API, plus `MarshalIndent`, a streaming `Encoder` and `Decoder`, and `Marshaler` / `Unmarshaler` interfaces.
-- **Rust naming by default.** Go field names become `snake_case` (`MaxHP` is `max_hp`), so Go structs line up with Rust structs without tags. Struct tags support renaming, `omitempty`, `omitzero`, `-`, struct names and tuple structs.
+- **Rust naming by default.** Go field names become `snake_case` (`MaxHP` is `max_hp`), so Go structs line up with Rust structs without tags. Other strategies (`camelCase`, `PascalCase`, `kebab-case`, ...) can be set per call or per struct with `rename_all`. Struct tags support renaming, `omitempty`, `omitzero`, `flatten`, `-`, struct names and tuple structs.
+- **Layout control.** `PrettyConfig` mirrors ron-rs: compact lists, depth limit, escaped non-ASCII, numbered list elements. See [Pretty Printing](Pretty-Printing).
+- **Raw values.** `rustyon.Raw` keeps one value as text for later decoding; `UnmarshalAs[T]` returns the value directly.
 - **Option and the RON extensions.** Pointers map to `Option` (`None` / `Some(v)`). The encoder can write `implicit_some` and `unwrap_newtypes` output; the decoder always accepts both forms.
-- **Rust enums on Go interfaces.** Register variants once and `Circle(radius: 1.0)` decodes into your `Circle` type. Unit, tuple, struct and newtype variants are supported, and data-less enums can map onto Go constants.
+- **Rust enums on Go interfaces.** Register variants once and `Circle(radius: 1.0)` decodes into your `Circle` type. Unit, tuple, struct and newtype variants are supported, as are serde's internally tagged, adjacently tagged and untagged forms, and data-less enums can map onto Go constants.
 - **Dynamic `Value` tree** for documents of unknown shape, including 128-bit integers, ordered maps and struct names.
 - **Formatter that keeps comments**, like `gofmt` for `.ron` files. It keeps number spellings, raw strings and your choice between one-line and multi-line collections.
 - **Full ron-rs grammar**: raw strings, byte strings, byte literals, nested block comments, number suffixes, raw identifiers, ranges and `#![enable(...)]` attributes. The parser matches ron-rs 0.12.3 exactly, checked by a [differential test suite](RON-Syntax#compatibility-with-ron-rs) against a Rust oracle.
@@ -77,10 +79,11 @@ out, err := rustyon.MarshalIndent(c, "", "    ")
 
 | Page | What it covers |
 | --- | --- |
-| [Getting Started](Getting-Started) | `Unmarshal`, `Marshal`, `MarshalIndent`, `Encoder` and `Decoder` with all their options |
-| [Type Mapping](Type-Mapping) | How every Go type maps to RON and back, decoding into `any`, custom marshalers |
-| [Struct Tags](Struct-Tags) | Field naming, `ron:"..."` tags, tuple structs, newtypes, embedded structs |
-| [Enums](Enums) | Rust enums as Go interfaces, `RegisterEnum`, `RegisterUnitEnum`, registries |
+| [Getting Started](Getting-Started) | `Unmarshal`, `Marshal`, `MarshalIndent`, `MarshalWith`, `Encoder` and `Decoder` with all their options |
+| [Type Mapping](Type-Mapping) | How every Go type maps to RON and back, decoding into `any`, custom marshalers, `Raw` values, `UnmarshalAs` |
+| [Struct Tags](Struct-Tags) | Field naming strategies (`camelCase`, `rename_all`, ...), `ron:"..."` tags, `flatten`, tuple structs, newtypes, embedded structs |
+| [Enums](Enums) | Rust enums as Go interfaces, `RegisterEnum`, internally tagged, adjacently tagged and untagged enums, `RegisterUnitEnum`, registries |
+| [Pretty Printing](Pretty-Printing) | `PrettyConfig` and `MarshalWithConfig`: compact lists, depth limit, escaped non-ASCII, custom indent and line breaks |
 | [Value Tree](Value-Tree) | `Parse`, `ParseDocument` and the dynamic `Value` types |
 | [Formatter](Formatter) | `Format` and `FormatIndent` layout rules with before and after examples |
 | [Editing](Editing) | `ParseEditable` and `Editable`: change values, add and delete fields in place while keeping comments and layout |
