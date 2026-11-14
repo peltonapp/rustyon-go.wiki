@@ -31,7 +31,7 @@ Absolute numbers depend on your machine. The ratios between rustyon and `encodin
 Lower is better. Microseconds per operation on the 100 item payload.
 
 ```mermaid
-xychart-beta
+xychart-beta horizontal
     title "Time per operation, 100 items (us, lower is better)"
     x-axis ["Marshal ron", "Marshal json", "Unmarshal ron", "Unmarshal json", "Parse ron", "Parse json", "Format ron", "Indent json"]
     y-axis "microseconds" 0 --> 320
@@ -50,7 +50,7 @@ xychart-beta
 Higher is better.
 
 ```mermaid
-xychart-beta
+xychart-beta horizontal
     title "Throughput, 100 items (MB/s, higher is better)"
     x-axis ["Marshal ron", "Marshal json", "Unmarshal ron", "Unmarshal json", "Parse ron", "Parse json", "Format ron", "Indent json"]
     y-axis "MB/s" 0 --> 450
@@ -62,7 +62,7 @@ xychart-beta
 Allocations per operation. Fewer allocations mean less garbage collector work.
 
 ```mermaid
-xychart-beta
+xychart-beta horizontal
     title "Allocations per operation, 100 items (lower is better)"
     x-axis ["Marshal ron", "Marshal json", "Unmarshal ron", "Unmarshal json", "Parse ron", "Parse json", "Format ron", "Indent json"]
     y-axis "allocations" 0 --> 4000
